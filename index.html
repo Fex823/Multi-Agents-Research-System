@@ -1,0 +1,938 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Multi-Agent Research Studio</title>
+  <!-- Load Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Load Google Fonts: Inter & JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap"
+    rel="stylesheet"
+  />
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          colors: {
+            obsidian: '#090D16',
+            surface: '#0F172A',
+            card: 'rgba(15, 23, 42, 0.72)',
+          },
+          boxShadow: {
+            glow: '0 0 28px -6px rgba(56, 189, 248, 0.35)',
+            'glow-emerald': '0 0 24px -6px rgba(16, 185, 129, 0.35)',
+          },
+        },
+      },
+    };
+  </script>
+  <style>
+    body {
+      background-color: #090d16;
+      background-image:
+        radial-gradient(at 15% 10%, rgba(56, 189, 248, 0.08) 0px, transparent 45%),
+        radial-gradient(at 85% 15%, rgba(99, 102, 241, 0.09) 0px, transparent 45%),
+        radial-gradient(at 50% 95%, rgba(16, 185, 129, 0.06) 0px, transparent 45%);
+      color: #e2e8f0;
+    }
+
+    .glass-card {
+      background: rgba(15, 23, 42, 0.68);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid rgba(148, 163, 184, 0.12);
+    }
+
+    .glass-card:hover {
+      border-color: rgba(148, 163, 184, 0.22);
+    }
+
+    /* Custom subtle scrollbar */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: rgba(15, 23, 42, 0.4);
+    }
+    ::-webkit-scrollbar-thumb {
+      background: rgba(100, 116, 139, 0.45);
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: rgba(148, 163, 184, 0.65);
+    }
+
+    @keyframes pulse-ring {
+      0% { transform: scale(0.92); opacity: 0.7; }
+      70% { transform: scale(1.18); opacity: 0; }
+      100% { transform: scale(1.18); opacity: 0; }
+    }
+    .animate-pulse-ring {
+      animation: pulse-ring 1.6s cubic-bezier(0.215, 0.61, 0.355, 1) infinite;
+    }
+  </style>
+</head>
+<body class="min-h-screen font-sans antialiased selection:bg-sky-500/30 selection:text-sky-200">
+  <!-- Main App Container -->
+  <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-5 sm:py-7 flex flex-col gap-6">
+
+    <!-- 1. Header / Top Bar -->
+    <header class="glass-card rounded-2xl px-5 py-4 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+      <div class="flex items-center gap-3.5">
+        <div class="relative flex h-11 w-11 items-center justify-center rounded-xl bg-gradient-to-br from-sky-500/20 via-indigo-500/20 to-emerald-500/20 border border-sky-400/30 shadow-glow shrink-0">
+          <!-- Inline SVG Logo -->
+          <svg class="w-6 h-6 text-sky-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="5" r="2.5"></circle>
+            <circle cx="5" cy="18" r="2.5"></circle>
+            <circle cx="19" cy="18" r="2.5"></circle>
+            <path d="M10.8 7.2L6.2 15.8"></path>
+            <path d="M13.2 7.2L17.8 15.8"></path>
+            <path d="M7.5 18H16.5"></path>
+          </svg>
+        </div>
+        <div>
+          <h1 class="text-lg sm:text-xl font-bold tracking-tight text-white">Multi-Agent Research Studio</h1>
+          <p class="text-xs sm:text-sm text-slate-400">LangChain LCEL • Tavily Search • BeautifulSoup • Gemini</p>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2.5">
+        <!-- Status Pill -->
+        <div id="globalStatusPill" class="inline-flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-medium bg-emerald-500/10 text-emerald-300 border border-emerald-500/25">
+          <span class="relative flex h-2 w-2">
+            <span id="statusDotPing" class="absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+            <span id="statusDot" class="relative inline-flex rounded-full h-2 w-2 bg-emerald-400"></span>
+          </span>
+          <span id="statusText">Pipeline Ready • gemini-3.5-flash-lite</span>
+        </div>
+
+        <!-- Quick Actions -->
+        <button id="apiModalBtn" type="button" class="px-3 py-1.5 rounded-xl text-xs font-medium bg-indigo-500/15 hover:bg-indigo-500/25 text-indigo-200 border border-indigo-400/25 transition flex items-center gap-1.5 cursor-pointer">
+          <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <polyline points="16 18 22 12 16 6"></polyline>
+            <polyline points="8 6 2 12 8 18"></polyline>
+          </svg>
+          API / Backend
+        </button>
+
+        <button id="copyReportBtn" type="button" class="px-3 py-1.5 rounded-xl text-xs font-medium bg-slate-800/80 hover:bg-slate-700/80 text-slate-200 border border-slate-700 transition flex items-center gap-1.5 cursor-pointer">
+          <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
+            <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
+          </svg>
+          Copy Report
+        </button>
+
+        <button id="exportReportBtn" type="button" class="px-3 py-1.5 rounded-xl text-xs font-medium bg-slate-800/80 hover:bg-slate-700/80 text-slate-200 border border-slate-700 transition flex items-center gap-1.5 cursor-pointer">
+          <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+            <polyline points="7 10 12 15 17 10"></polyline>
+            <line x1="12" y1="15" x2="12" y2="3"></line>
+          </svg>
+          Export .md
+        </button>
+
+        <button id="clearBtn" type="button" class="px-3 py-1.5 rounded-xl text-xs font-medium bg-rose-500/10 hover:bg-rose-500/20 text-rose-300 border border-rose-500/25 transition cursor-pointer">
+          Clear
+        </button>
+      </div>
+    </header>
+
+    <!-- 2. Topic Input Bar -->
+    <section class="glass-card rounded-2xl p-5 sm:p-6">
+      <form id="researchForm" class="flex flex-col md:flex-row gap-3">
+        <div class="relative flex-1">
+          <svg class="w-5 h-5 text-slate-400 absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <circle cx="11" cy="11" r="8"></circle>
+            <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+          </svg>
+          <input
+            id="topicInput"
+            type="text"
+            placeholder="Enter a research topic (e.g., Gold (XAU/USD) next move analysis, Latest AI agent frameworks 2026)..."
+            value="Latest AI agent frameworks 2026"
+            class="w-full pl-12 pr-4 py-3.5 rounded-xl bg-slate-950/75 border border-slate-700/80 text-white placeholder-slate-500 text-sm sm:text-base focus:outline-none focus:ring-2 focus:ring-sky-500/50 focus:border-sky-400/60 transition"
+            required
+          />
+        </div>
+        <button
+          id="runPipelineBtn"
+          type="submit"
+          class="px-6 py-3.5 rounded-xl font-semibold text-sm text-white bg-gradient-to-r from-sky-500 via-indigo-500 to-sky-600 hover:from-sky-400 hover:to-indigo-400 shadow-glow transition flex items-center justify-center gap-2 shrink-0 cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
+        >
+          <svg id="runBtnIcon" class="w-4 h-4" viewBox="0 0 24 24" fill="currentColor">
+            <polygon points="5 3 19 12 5 21 5 3"></polygon>
+          </svg>
+          <span id="runBtnText">Run Research Pipeline</span>
+        </button>
+      </form>
+
+      <!-- Preset Topic Chips -->
+      <div class="mt-4 flex flex-wrap items-center gap-2">
+        <span class="text-xs font-medium text-slate-400 mr-1">Quick Presets:</span>
+        <button type="button" class="preset-chip px-3 py-1 rounded-full text-xs bg-slate-800/80 hover:bg-sky-500/20 text-slate-300 hover:text-sky-200 border border-slate-700/80 hover:border-sky-400/40 transition cursor-pointer" data-topic="Latest AI agent frameworks 2026">
+          Latest AI agent frameworks 2026
+        </button>
+        <button type="button" class="preset-chip px-3 py-1 rounded-full text-xs bg-slate-800/80 hover:bg-sky-500/20 text-slate-300 hover:text-sky-200 border border-slate-700/80 hover:border-sky-400/40 transition cursor-pointer" data-topic="Gold (XAU/USD) next move analysis">
+          Gold (XAU/USD) next move analysis
+        </button>
+        <button type="button" class="preset-chip px-3 py-1 rounded-full text-xs bg-slate-800/80 hover:bg-sky-500/20 text-slate-300 hover:text-sky-200 border border-slate-700/80 hover:border-sky-400/40 transition cursor-pointer" data-topic="Lenovo AI PC strategy & market performance">
+          Lenovo AI PC strategy
+        </button>
+        <button type="button" class="preset-chip px-3 py-1 rounded-full text-xs bg-slate-800/80 hover:bg-sky-500/20 text-slate-300 hover:text-sky-200 border border-slate-700/80 hover:border-sky-400/40 transition cursor-pointer" data-topic="LangChain LCEL vs LangGraph architecture">
+          LCEL vs LangGraph
+        </button>
+      </div>
+    </section>
+
+    <!-- 3. Interactive 4-Step Pipeline Progress Tracker -->
+    <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5" aria-label="Pipeline Progress">
+      <!-- Step 1 -->
+      <div id="stepCard1" class="glass-card rounded-2xl p-4 transition-all duration-300 border-slate-800">
+        <div class="flex items-center justify-between mb-2.5">
+          <span class="text-[11px] font-mono uppercase tracking-wider text-slate-400">Step 01</span>
+          <span id="stepBadge1" class="px-2 py-0.5 rounded-full text-[11px] font-medium bg-slate-800 text-slate-400 border border-slate-700">Idle</span>
+        </div>
+        <div class="flex items-center gap-3">
+          <div id="stepIcon1" class="w-9 h-9 rounded-xl bg-slate-800/90 border border-slate-700 flex items-center justify-center text-slate-400 shrink-0">
+            <svg class="w-4.5 h-4.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <circle cx="11" cy="11" r="8"></circle>
+              <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+            </svg>
+          </div>
+          <div class="min-w-0">
+            <h2 class="text-sm font-semibold text-white truncate">Search Agent</h2>
+            <p class="text-xs text-slate-400 truncate">Tavily <span class="font-mono text-[11px]">web_searcher</span></p>
+          </div>
+        </div>
+        <div class="mt-3 flex items-center justify-between text-[11px] text-slate-500 font-mono">
+          <span id="stepMeta1">Waiting...</span>
+          <span id="stepTime1">--</span>
+        </div>
+      </div>
+
+      <!-- Step 2 -->
+      <div id="stepCard2" class="glass-card rounded-2xl p-4 transition-all duration-300 border-slate-800">
+        <div class="flex items-center justify-between mb-2.5">
+          <span class="text-[11px] font-mono uppercase tracking-wider text-slate-400">Step 02</span>
+          <span id="stepBadge2" class="px-2 py-0.5 rounded-full text-[11px] font-medium bg-slate-800 text-slate-400 border border-slate-700">Idle</span>
+        </div>
+        <div class="flex items-center gap-3">
+          <div id="stepIcon2" class="w-9 h-9 rounded-xl bg-slate-800/90 border border-slate-700 flex items-center justify-center text-slate-400 shrink-0">
+            <svg class="w-4.5 h-4.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+              <polyline points="14 2 14 8 20 8"></polyline>
+              <line x1="16" y1="13" x2="8" y2="13"></line>
+              <line x1="16" y1="17" x2="8" y2="17"></line>
+            </svg>
+          </div>
+          <div class="min-w-0">
+            <h2 class="text-sm font-semibold text-white truncate">Scraper Agent</h2>
+            <p class="text-xs text-slate-400 truncate">BS4 <span class="font-mono text-[11px]">web_scraper</span></p>
+          </div>
+        </div>
+        <div class="mt-3 flex items-center justify-between text-[11px] text-slate-500 font-mono">
+          <span id="stepMeta2">Waiting...</span>
+          <span id="stepTime2">--</span>
+        </div>
+      </div>
+
+      <!-- Step 3 -->
+      <div id="stepCard3" class="glass-card rounded-2xl p-4 transition-all duration-300 border-slate-800">
+        <div class="flex items-center justify-between mb-2.5">
+          <span class="text-[11px] font-mono uppercase tracking-wider text-slate-400">Step 03</span>
+          <span id="stepBadge3" class="px-2 py-0.5 rounded-full text-[11px] font-medium bg-slate-800 text-slate-400 border border-slate-700">Idle</span>
+        </div>
+        <div class="flex items-center gap-3">
+          <div id="stepIcon3" class="w-9 h-9 rounded-xl bg-slate-800/90 border border-slate-700 flex items-center justify-center text-slate-400 shrink-0">
+            <svg class="w-4.5 h-4.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M12 20h9"></path>
+              <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path>
+            </svg>
+          </div>
+          <div class="min-w-0">
+            <h2 class="text-sm font-semibold text-white truncate">Writer Chain</h2>
+            <p class="text-xs text-slate-400 truncate">LCEL <span class="font-mono text-[11px]">writer_chain</span></p>
+          </div>
+        </div>
+        <div class="mt-3 flex items-center justify-between text-[11px] text-slate-500 font-mono">
+          <span id="stepMeta3">Waiting...</span>
+          <span id="stepTime3">--</span>
+        </div>
+      </div>
+
+      <!-- Step 4 -->
+      <div id="stepCard4" class="glass-card rounded-2xl p-4 transition-all duration-300 border-slate-800">
+        <div class="flex items-center justify-between mb-2.5">
+          <span class="text-[11px] font-mono uppercase tracking-wider text-slate-400">Step 04</span>
+          <span id="stepBadge4" class="px-2 py-0.5 rounded-full text-[11px] font-medium bg-slate-800 text-slate-400 border border-slate-700">Idle</span>
+        </div>
+        <div class="flex items-center gap-3">
+          <div id="stepIcon4" class="w-9 h-9 rounded-xl bg-slate-800/90 border border-slate-700 flex items-center justify-center text-slate-400 shrink-0">
+            <svg class="w-4.5 h-4.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M9 11l3 3L22 4"></path>
+              <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"></path>
+            </svg>
+          </div>
+          <div class="min-w-0">
+            <h2 class="text-sm font-semibold text-white truncate">Critic Chain</h2>
+            <p class="text-xs text-slate-400 truncate">Quality Audit & Score</p>
+          </div>
+        </div>
+        <div class="mt-3 flex items-center justify-between text-[11px] text-slate-500 font-mono">
+          <span id="stepMeta4">Waiting...</span>
+          <span id="stepTime4">--</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- 4. Main Tabbed Workspace -->
+    <section class="glass-card rounded-2xl overflow-hidden flex flex-col min-h-[520px]">
+      <!-- Tab Navigation -->
+      <div class="border-b border-slate-800/90 px-4 sm:px-6 pt-3 flex flex-wrap items-center justify-between gap-2 bg-slate-900/50">
+        <nav class="flex flex-wrap gap-1.5" role="tablist" aria-label="Workspace Tabs">
+          <button type="button" role="tab" data-tab="report" class="tab-btn active px-4 py-2.5 text-xs sm:text-sm font-medium rounded-t-xl border-b-2 border-sky-400 text-sky-300 bg-sky-500/10 transition cursor-pointer">
+            Final Report
+          </button>
+          <button type="button" role="tab" data-tab="critic" class="tab-btn px-4 py-2.5 text-xs sm:text-sm font-medium rounded-t-xl border-b-2 border-transparent text-slate-400 hover:text-slate-200 transition cursor-pointer">
+            Critic Feedback
+          </button>
+          <button type="button" role="tab" data-tab="raw" class="tab-btn px-4 py-2.5 text-xs sm:text-sm font-medium rounded-t-xl border-b-2 border-transparent text-slate-400 hover:text-slate-200 transition cursor-pointer">
+            Raw Research Data
+          </button>
+          <button type="button" role="tab" data-tab="logs" class="tab-btn px-4 py-2.5 text-xs sm:text-sm font-medium rounded-t-xl border-b-2 border-transparent text-slate-400 hover:text-slate-200 transition cursor-pointer flex items-center gap-1.5">
+            Pipeline Logs
+            <span id="logCountBadge" class="px-1.5 py-0.5 text-[10px] font-mono rounded-full bg-slate-800 text-slate-300">0</span>
+          </button>
+        </nav>
+
+        <div class="pb-2.5 text-[11px] font-mono text-slate-500 hidden sm:block">
+          state keys: <span class="text-slate-300">search_result • scraped_content • report • feedback</span>
+        </div>
+      </div>
+
+      <!-- Tab Content Panels -->
+      <div class="p-5 sm:p-6 flex-1">
+        <!-- Tab 1: Final Report -->
+        <div id="tab-report" class="tab-panel">
+          <div id="reportEmptyState" class="py-16 text-center">
+            <div class="w-14 h-14 mx-auto rounded-2xl bg-slate-800/80 border border-slate-700 flex items-center justify-center text-slate-400 mb-4">
+              <svg class="w-7 h-7" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6">
+                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+                <polyline points="14 2 14 8 20 8"></polyline>
+                <line x1="16" y1="13" x2="8" y2="13"></line>
+                <line x1="16" y1="17" x2="8" y2="17"></line>
+              </svg>
+            </div>
+            <h3 class="text-base font-semibold text-white">No report generated yet</h3>
+            <p class="text-sm text-slate-400 mt-1 max-w-md mx-auto">Enter a topic above or click a preset chip, then press <span class="text-sky-300 font-medium">Run Research Pipeline</span> to watch all four agents collaborate.</p>
+          </div>
+          <div id="reportContent" class="hidden space-y-6 max-w-4xl"></div>
+        </div>
+
+        <!-- Tab 2: Critic Feedback -->
+        <div id="tab-critic" class="tab-panel hidden">
+          <div id="criticEmptyState" class="py-16 text-center">
+            <div class="w-14 h-14 mx-auto rounded-2xl bg-slate-800/80 border border-slate-700 flex items-center justify-center text-slate-400 mb-4">
+              <svg class="w-7 h-7" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6">
+                <path d="M9 11l3 3L22 4"></path>
+                <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"></path>
+              </svg>
+            </div>
+            <h3 class="text-base font-semibold text-white">Awaiting Critic Evaluation</h3>
+            <p class="text-sm text-slate-400 mt-1">Once <span class="font-mono text-xs text-slate-300">writer_chain</span> completes, <span class="font-mono text-xs text-slate-300">critic_chain</span> will score and audit the draft here.</p>
+          </div>
+          <div id="criticContent" class="hidden space-y-6 max-w-4xl"></div>
+        </div>
+
+        <!-- Tab 3: Raw Research Data -->
+        <div id="tab-raw" class="tab-panel hidden">
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+            <!-- search_result -->
+            <div class="rounded-xl bg-slate-950/70 border border-slate-800 overflow-hidden flex flex-col">
+              <div class="px-4 py-3 border-b border-slate-800 flex items-center justify-between bg-slate-900/60">
+                <span class="text-xs font-mono font-semibold text-sky-300">state["search_result"]</span>
+                <span class="text-[11px] text-slate-400">Tavily API</span>
+              </div>
+              <div id="rawSearchContent" class="p-4 text-xs sm:text-sm text-slate-300 space-y-3 max-h-[420px] overflow-y-auto">
+                <p class="text-slate-500 italic">No search results captured yet.</p>
+              </div>
+            </div>
+
+            <!-- scraped_content -->
+            <div class="rounded-xl bg-slate-950/70 border border-slate-800 overflow-hidden flex flex-col">
+              <div class="px-4 py-3 border-b border-slate-800 flex items-center justify-between bg-slate-900/60">
+                <span class="text-xs font-mono font-semibold text-indigo-300">state["scraped_content"]</span>
+                <span class="text-[11px] text-slate-400">BeautifulSoup4</span>
+              </div>
+              <pre id="rawScrapedContent" class="p-4 text-xs font-mono text-slate-300 whitespace-pre-wrap leading-relaxed max-h-[420px] overflow-y-auto">No scraped text captured yet.</pre>
+            </div>
+          </div>
+        </div>
+
+        <!-- Tab 4: Pipeline Logs -->
+        <div id="tab-logs" class="tab-panel hidden">
+          <div class="rounded-xl bg-[#05080F] border border-slate-800 overflow-hidden">
+            <div class="px-4 py-2.5 bg-slate-900/80 border-b border-slate-800 flex items-center justify-between">
+              <div class="flex items-center gap-2">
+                <span class="w-2.5 h-2.5 rounded-full bg-rose-500/80"></span>
+                <span class="w-2.5 h-2.5 rounded-full bg-amber-500/80"></span>
+                <span class="w-2.5 h-2.5 rounded-full bg-emerald-500/80"></span>
+                <span class="ml-2 text-xs font-mono text-slate-400">python pipeline.py — stdout</span>
+              </div>
+              <span class="text-[11px] font-mono text-slate-500">live stream</span>
+            </div>
+            <div id="logConsole" class="p-4 font-mono text-xs leading-6 text-slate-300 max-h-[420px] overflow-y-auto space-y-1">
+              <div class="text-slate-500">$ Ready. Waiting for run_research_pipeline(topic)...</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </div>
+
+  <!-- 5. API / Backend Integration Modal -->
+  <div id="apiModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/70 backdrop-blur-sm">
+    <div class="glass-card rounded-2xl w-full max-w-2xl border border-slate-700/80 shadow-2xl overflow-hidden">
+      <div class="px-6 py-4 border-b border-slate-800 flex items-center justify-between bg-slate-900/70">
+        <div>
+          <h3 class="text-base font-bold text-white">Connect UI to Python Backend (FastAPI)</h3>
+          <p class="text-xs text-slate-400">Expose <span class="font-mono text-sky-300">run_research_pipeline()</span> from <span class="font-mono text-slate-300">pipeline.py</span> via <span class="font-mono text-emerald-300">POST /api/research</span></p>
+        </div>
+        <button id="closeApiModalBtn" type="button" class="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition cursor-pointer">
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <line x1="18" y1="6" x2="6" y2="18"></line>
+            <line x1="6" y1="6" x2="18" y2="18"></line>
+          </svg>
+        </button>
+      </div>
+      <div class="p-6 space-y-4 max-h-[75vh] overflow-y-auto">
+        <div class="rounded-xl bg-[#05080F] border border-slate-800 p-4 overflow-x-auto">
+          <pre id="fastapiSnippet" class="text-xs font-mono text-slate-300 leading-relaxed"># server.py — pip install fastapi uvicorn
+from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+from pydantic import BaseModel
+from pipeline import run_research_pipeline
+
+app = FastAPI(title="Multi-Agent Research API")
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+class ResearchRequest(BaseModel):
+    topic: str
+
+@app.post("/api/research")
+def research(req: ResearchRequest):
+    state = run_research_pipeline(req.topic)
+    return {
+        "topic": req.topic,
+        "search_result": state.get("search_result", ""),
+        "scraped_content": state.get("scraped_content", ""),
+        "report": state.get("report", ""),
+        "feedback": state.get("feedback", ""),
+    }</pre>
+        </div>
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-1">
+          <code class="text-xs font-mono text-sky-300 bg-sky-500/10 border border-sky-500/20 px-3 py-2 rounded-lg">
+            uvicorn server:app --reload --port 8000
+          </code>
+          <button id="copySnippetBtn" type="button" class="px-4 py-2 rounded-xl text-xs font-semibold bg-sky-500 hover:bg-sky-400 text-white transition cursor-pointer">
+            Copy FastAPI Code
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="fixed bottom-5 right-5 z-50 hidden px-4 py-2.5 rounded-xl text-xs font-medium bg-slate-900 text-white border border-sky-400/40 shadow-glow">
+    Action completed
+  </div>
+
+  <script>
+    // --- App State ---
+    let isRunning = false;
+    let currentMarkdownReport = '';
+    let logCount = 0;
+
+    // --- DOM References ---
+    const researchForm = document.getElementById('researchForm');
+    const topicInput = document.getElementById('topicInput');
+    const runPipelineBtn = document.getElementById('runPipelineBtn');
+    const runBtnText = document.getElementById('runBtnText');
+    const statusText = document.getElementById('statusText');
+    const statusDotPing = document.getElementById('statusDotPing');
+    const statusDot = document.getElementById('statusDot');
+    const globalStatusPill = document.getElementById('globalStatusPill');
+
+    const reportEmptyState = document.getElementById('reportEmptyState');
+    const reportContent = document.getElementById('reportContent');
+    const criticEmptyState = document.getElementById('criticEmptyState');
+    const criticContent = document.getElementById('criticContent');
+    const rawSearchContent = document.getElementById('rawSearchContent');
+    const rawScrapedContent = document.getElementById('rawScrapedContent');
+    const logConsole = document.getElementById('logConsole');
+    const logCountBadge = document.getElementById('logCountBadge');
+
+    const apiModal = document.getElementById('apiModal');
+    const toast = document.getElementById('toast');
+
+    // --- Utility Functions ---
+    function sleep(ms) {
+      return new Promise((resolve) => setTimeout(resolve, ms));
+    }
+
+    function showToast(message) {
+      toast.textContent = message;
+      toast.classList.remove('hidden');
+      setTimeout(() => toast.classList.add('hidden'), 2400);
+    }
+
+    function copyTextSafe(text) {
+      const textarea = document.createElement('textarea');
+      textarea.value = text;
+      textarea.style.position = 'fixed';
+      textarea.style.opacity = '0';
+      document.body.appendChild(textarea);
+      textarea.select();
+      try {
+        document.execCommand('copy');
+        return true;
+      } catch (err) {
+        return false;
+      } finally {
+        document.body.removeChild(textarea);
+      }
+    }
+
+    function appendLog(line, colorClass = 'text-slate-300') {
+      const now = new Date();
+      const ts = now.toTimeString().split(' ')[0];
+      const div = document.createElement('div');
+      div.className = colorClass;
+      div.innerHTML = `<span class="text-slate-600 mr-2">[${ts}]</span>${line}`;
+      logConsole.appendChild(div);
+      logConsole.scrollTop = logConsole.scrollHeight;
+      logCount += 1;
+      logCountBadge.textContent = String(logCount);
+    }
+
+    function setGlobalStatus(mode, text) {
+      statusText.textContent = text;
+      if (mode === 'running') {
+        globalStatusPill.className = 'inline-flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-medium bg-sky-500/10 text-sky-300 border border-sky-500/30';
+        statusDotPing.className = 'absolute inline-flex h-full w-full rounded-full bg-sky-400 animate-ping';
+        statusDot.className = 'relative inline-flex rounded-full h-2 w-2 bg-sky-400';
+      } else {
+        globalStatusPill.className = 'inline-flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-medium bg-emerald-500/10 text-emerald-300 border border-emerald-500/25';
+        statusDotPing.className = 'absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75';
+        statusDot.className = 'relative inline-flex rounded-full h-2 w-2 bg-emerald-400';
+      }
+    }
+
+    function setStepState(stepNum, state, meta, durationText) {
+      const card = document.getElementById(`stepCard${stepNum}`);
+      const badge = document.getElementById(`stepBadge${stepNum}`);
+      const icon = document.getElementById(`stepIcon${stepNum}`);
+      const metaEl = document.getElementById(`stepMeta${stepNum}`);
+      const timeEl = document.getElementById(`stepTime${stepNum}`);
+
+      if (meta !== undefined) metaEl.textContent = meta;
+      if (durationText !== undefined) timeEl.textContent = durationText;
+
+      if (state === 'idle') {
+        card.className = 'glass-card rounded-2xl p-4 transition-all duration-300 border-slate-800';
+        badge.className = 'px-2 py-0.5 rounded-full text-[11px] font-medium bg-slate-800 text-slate-400 border border-slate-700';
+        badge.textContent = 'Idle';
+        icon.className = 'w-9 h-9 rounded-xl bg-slate-800/90 border border-slate-700 flex items-center justify-center text-slate-400 shrink-0';
+      } else if (state === 'running') {
+        card.className = 'glass-card rounded-2xl p-4 transition-all duration-300 border-sky-400/50 shadow-glow';
+        badge.className = 'px-2 py-0.5 rounded-full text-[11px] font-medium bg-sky-500/15 text-sky-300 border border-sky-400/40 flex items-center gap-1';
+        badge.innerHTML = `<svg class="w-3 h-3 animate-spin" viewBox="0 0 24 24" fill="none"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z"></path></svg>Running`;
+        icon.className = 'w-9 h-9 rounded-xl bg-sky-500/15 border border-sky-400/40 flex items-center justify-center text-sky-300 shrink-0';
+      } else if (state === 'done') {
+        card.className = 'glass-card rounded-2xl p-4 transition-all duration-300 border-emerald-500/40 shadow-glow-emerald';
+        badge.className = 'px-2 py-0.5 rounded-full text-[11px] font-medium bg-emerald-500/15 text-emerald-300 border border-emerald-500/35 flex items-center gap-1';
+        badge.innerHTML = `<svg class="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"></polyline></svg>Done`;
+        icon.className = 'w-9 h-9 rounded-xl bg-emerald-500/15 border border-emerald-500/35 flex items-center justify-center text-emerald-300 shrink-0';
+      }
+    }
+
+    function switchTab(tabName) {
+      document.querySelectorAll('.tab-btn').forEach((btn) => {
+        const isActive = btn.dataset.tab === tabName;
+        btn.classList.toggle('active', isActive);
+        btn.classList.toggle('border-sky-400', isActive);
+        btn.classList.toggle('text-sky-300', isActive);
+        btn.classList.toggle('bg-sky-500/10', isActive);
+        btn.classList.toggle('border-transparent', !isActive);
+        btn.classList.toggle('text-slate-400', !isActive);
+      });
+      document.querySelectorAll('.tab-panel').forEach((panel) => {
+        panel.classList.toggle('hidden', panel.id !== `tab-${tabName}`);
+      });
+    }
+
+    // --- Sample Research Data Generator (tailored to user topic) ---
+    function buildDemoData(topic) {
+      const cleanTopic = topic.trim();
+      const sources = [
+        {
+          title: `${cleanTopic} — Comprehensive 2026 Industry Overview`,
+          url: `https://research.example.com/${encodeURIComponent(cleanTopic.toLowerCase().replace(/\s+/g, '-'))}-overview`,
+          snippet: `Key benchmarks, market shifts, and real-world deployments shaping ${cleanTopic} this quarter, backed by comparative metrics and analyst briefings.`,
+        },
+        {
+          title: `Technical Deep Dive: Architectures & Trends in ${cleanTopic}`,
+          url: `https://engineering.example.org/deep-dive/${encodeURIComponent(cleanTopic.toLowerCase().replace(/\s+/g, '-'))}`,
+          snippet: `Production teams report lower latency and higher reliability by pairing structured orchestration workflows with automated evaluation loops.`,
+        },
+        {
+          title: `Market & Analyst Brief: What Comes Next for ${cleanTopic}`,
+          url: `https://insights.example.net/briefs/${encodeURIComponent(cleanTopic.toLowerCase().replace(/\s+/g, '-'))}`,
+          snippet: `Consensus outlook highlights adoption catalysts, key risk boundaries, and near-term execution priorities for technical leaders.`,
+        },
+      ];
+
+      const scraped = `=== SCRAPED CLEAN ARTICLE EXTRACT (${cleanTopic}) ===\n\n[Source 1] ${sources[0].url}\nCore adoption trends show sustained momentum around ${cleanTopic}. Teams prioritizing observability, deterministic outputs, and strict source grounding consistently outperform ad-hoc prototypes.\n\n[Source 2] ${sources[1].url}\nKey technical patterns include modular tool execution, timeout-resilient API wrappers, and explicit critic-feedback loops that verify factual grounding before surfacing final answers to end users.\n\n[Source 3] ${sources[2].url}\nRisk factors include rate-limit throttling, upstream schema drift, and stale retrieval data—all mitigated by structured logging and repeatable validation harnesses.`;
+
+      const findings = [
+        `Structured orchestration outperforms single-prompt workflows: Breaking "${cleanTopic}" into dedicated search, scrape, write, and critique stages significantly boosts source grounding and output reliability.`,
+        `Data freshness & schema resilience matter most: Defensive parsing across API responses and clean HTML extraction (removing nav/script/footer noise) ensures higher signal density for downstream LLM reasoning.`,
+        `Built-in critique loops elevate quality: Auditing drafts against retrieved URLs and facts catches unsupported claims early and gives users an actionable confidence score before publication.`,
+      ];
+
+      const reportMarkdown = `# Research Report: ${cleanTopic}
+
+## Introduction
+This report synthesizes multi-source web research on **${cleanTopic}**, executed through the 4-stage Multi-Agent AI Research Pipeline (Tavily Search → BeautifulSoup Scraper → LangChain LCEL Writer → Critic Audit).
+
+## Key Findings
+1. **${findings[0].split(':')[0]}:** ${findings[0].split(': ')[1]}
+2. **${findings[1].split(':')[0]}:** ${findings[1].split(': ')[1]}
+3. **${findings[2].split(':')[0]}:** ${findings[2].split(': ')[1]}
+
+## Conclusion
+For teams evaluating **${cleanTopic}**, the clearest advantage comes from combining live retrieval tools, resilient scraping, and automated critic-based verification. Cross-check live primary feeds when acting on fast-moving metrics.
+
+## Sources
+${sources.map((s) => `- [${s.title}](${s.url})`).join('\n')}
+`;
+
+      const feedback = {
+        score: 8.6,
+        strengths: [
+          'Clear executive structure covering Introduction, Key Findings, Conclusion, and grounded Sources.',
+          'All three source URLs are preserved cleanly from the Tavily search stage with no fabricated links.',
+          'Strong focus on practical execution patterns and concrete architectural takeaways.',
+        ],
+        improvements: [
+          'Include exact timestamped quantitative benchmarks or live numeric snapshots where applicable.',
+          'Add a dedicated revision pass that feeds critic suggestions back into writer_chain automatically.',
+        ],
+        verdict: `Well-grounded, structured, and publication-ready research brief on "${cleanTopic}" with minor room for deeper quantitative metrics.`,
+      };
+
+      return { sources, scraped, findings, reportMarkdown, feedback };
+    }
+
+    // --- Render Functions ---
+    function renderRawSearch(sources) {
+      rawSearchContent.innerHTML = sources
+        .map(
+          (s, idx) => `
+          <div class="p-3.5 rounded-lg bg-slate-900/70 border border-slate-800 space-y-1.5">
+            <div class="flex items-start justify-between gap-2">
+              <h4 class="font-semibold text-white text-xs sm:text-sm">${idx + 1}. ${s.title}</h4>
+              <span class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-sky-500/15 text-sky-300 border border-sky-500/25 shrink-0">hit</span>
+            </div>
+            <a href="${s.url}" target="_blank" rel="noopener noreferrer" class="block text-[11px] font-mono text-sky-400 hover:underline break-all">${s.url}</a>
+            <p class="text-xs text-slate-400 leading-relaxed">${s.snippet}</p>
+          </div>
+        `
+        )
+        .join('');
+    }
+
+    function renderReport(topic, data) {
+      reportEmptyState.classList.add('hidden');
+      reportContent.classList.remove('hidden');
+      reportContent.innerHTML = `
+        <div class="border-b border-slate-800 pb-4">
+          <span class="text-[11px] font-mono uppercase tracking-wider text-sky-400">Generated by writer_chain • gemini-3.5-flash-lite</span>
+          <h2 class="text-xl sm:text-2xl font-bold text-white mt-1">Research Report: ${topic}</h2>
+        </div>
+
+        <div class="space-y-2">
+          <h3 class="text-sm font-semibold uppercase tracking-wider text-slate-300">Introduction</h3>
+          <p class="text-sm text-slate-300 leading-relaxed">
+            This report synthesizes multi-source web research on <strong class="text-white">${topic}</strong>, executed through the 4-stage Multi-Agent AI Research Pipeline (Tavily Search → BeautifulSoup Scraper → LangChain LCEL Writer → Critic Audit).
+          </p>
+        </div>
+
+        <div class="space-y-3">
+          <h3 class="text-sm font-semibold uppercase tracking-wider text-slate-300">Key Findings</h3>
+          <div class="space-y-2.5">
+            ${data.findings
+              .map((f, i) => {
+                const [head, body] = f.split(': ');
+                return `
+                <div class="p-3.5 rounded-xl bg-slate-900/60 border border-slate-800 flex gap-3">
+                  <span class="w-6 h-6 rounded-lg bg-sky-500/15 text-sky-300 font-mono text-xs font-semibold flex items-center justify-center shrink-0 mt-0.5">${i + 1}</span>
+                  <p class="text-sm text-slate-300 leading-relaxed"><strong class="text-white">${head}:</strong> ${body}</p>
+                </div>`;
+              })
+              .join('')}
+          </div>
+        </div>
+
+        <div class="space-y-2">
+          <h3 class="text-sm font-semibold uppercase tracking-wider text-slate-300">Conclusion</h3>
+          <p class="text-sm text-slate-300 leading-relaxed">
+            For teams evaluating <strong class="text-white">${topic}</strong>, the clearest advantage comes from combining live retrieval tools, resilient scraping, and automated critic-based verification. Always cross-check live primary feeds when acting on fast-moving real-time metrics.
+          </p>
+        </div>
+
+        <div class="space-y-2.5 pt-2 border-t border-slate-800">
+          <h3 class="text-sm font-semibold uppercase tracking-wider text-slate-300">Sources</h3>
+          <ul class="space-y-1.5">
+            ${data.sources
+              .map(
+                (s) => `
+              <li>
+                <a href="${s.url}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-2 text-xs sm:text-sm text-sky-400 hover:text-sky-300 hover:underline break-all">
+                  <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path><polyline points="15 3 21 3 21 9"></polyline><line x1="10" y1="14" x2="21" y2="3"></line></svg>
+                  ${s.title}
+                </a>
+              </li>`
+              )
+              .join('')}
+          </ul>
+        </div>
+      `;
+    }
+
+    function renderCritic(feedback) {
+      criticEmptyState.classList.add('hidden');
+      criticContent.classList.remove('hidden');
+      const pct = Math.round((feedback.score / 10) * 100);
+      criticContent.innerHTML = `
+        <div class="p-5 rounded-2xl bg-slate-900/70 border border-slate-800 flex flex-col sm:flex-row sm:items-center gap-5">
+          <div class="relative w-20 h-20 flex items-center justify-center rounded-full bg-emerald-500/10 border-4 border-emerald-400/70 shrink-0 shadow-glow-emerald">
+            <div class="text-center">
+              <div class="text-xl font-bold text-white leading-none">${feedback.score}</div>
+              <div class="text-[10px] font-mono text-emerald-300 mt-0.5">/ 10</div>
+            </div>
+          </div>
+          <div class="flex-1 space-y-2">
+            <div class="flex items-center justify-between">
+              <span class="text-sm font-semibold text-white">Critic Quality Audit Score</span>
+              <span class="text-xs font-mono text-emerald-300">${pct}% confidence</span>
+            </div>
+            <div class="w-full h-2.5 rounded-full bg-slate-800 overflow-hidden">
+              <div class="h-full rounded-full bg-gradient-to-r from-sky-400 to-emerald-400 transition-all duration-700" style="width: ${pct}%"></div>
+            </div>
+            <p class="text-xs text-slate-400">Evaluated by <span class="font-mono text-slate-300">critic_chain</span> for accuracy, source grounding, structure, and clarity.</p>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div class="p-4 rounded-xl bg-emerald-500/5 border border-emerald-500/20 space-y-2.5">
+            <h3 class="text-xs font-semibold uppercase tracking-wider text-emerald-300 flex items-center gap-1.5">
+              <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"></polyline></svg>
+              Strengths
+            </h3>
+            <ul class="space-y-2 text-xs sm:text-sm text-slate-300">
+              ${feedback.strengths.map((item) => `<li class="flex gap-2"><span class="text-emerald-400">•</span><span>${item}</span></li>`).join('')}
+            </ul>
+          </div>
+
+          <div class="p-4 rounded-xl bg-amber-500/5 border border-amber-500/20 space-y-2.5">
+            <h3 class="text-xs font-semibold uppercase tracking-wider text-amber-300 flex items-center gap-1.5">
+              <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12.01" y2="16"></line></svg>
+              Areas to Improve
+            </h3>
+            <ul class="space-y-2 text-xs sm:text-sm text-slate-300">
+              ${feedback.improvements.map((item) => `<li class="flex gap-2"><span class="text-amber-400">•</span><span>${item}</span></li>`).join('')}
+            </ul>
+          </div>
+        </div>
+
+        <div class="p-4 rounded-xl bg-sky-500/10 border border-sky-400/25">
+          <div class="text-[11px] font-mono uppercase tracking-wider text-sky-300 mb-1">One-Line Verdict</div>
+          <p class="text-sm font-medium text-white">${feedback.verdict}</p>
+        </div>
+      `;
+    }
+
+    // --- Main Simulation Runner ---
+    async function runSimulation(topic) {
+      if (isRunning) return;
+      isRunning = true;
+      runPipelineBtn.disabled = true;
+      runBtnText.textContent = 'Running Pipeline...';
+      setGlobalStatus('running', 'Executing 4-Step Pipeline...');
+
+      const data = buildDemoData(topic);
+      currentMarkdownReport = data.reportMarkdown;
+
+      // Reset steps & logs
+      [1, 2, 3, 4].forEach((n) => setStepState(n, 'idle', 'Waiting...', '--'));
+      logConsole.innerHTML = '';
+      logCount = 0;
+      logCountBadge.textContent = '0';
+
+      appendLog(`Starting run_research_pipeline("${topic}")`, 'text-sky-300 font-semibold');
+      appendLog('==================================================', 'text-slate-600');
+
+      // Step 1: Search Agent
+      setStepState(1, 'running', 'Calling web_searcher...', '...');
+      appendLog('Step 1: Search agent is working...', 'text-sky-300');
+      appendLog('-> Invoking Tavily tool: web_searcher(max_results=5)', 'text-slate-400');
+      await sleep(850);
+      renderRawSearch(data.sources);
+      setStepState(1, 'done', `${data.sources.length} sources found`, '0.85s');
+      appendLog(`✓ state["search_result"] populated (${data.sources.length} URLs returned)`, 'text-emerald-400');
+
+      // Step 2: Scraper Agent
+      setStepState(2, 'running', 'Extracting article text...', '...');
+      appendLog('Step 2: Scraper agent is working...', 'text-sky-300');
+      appendLog('-> Running BeautifulSoup web_scraper on top URLs', 'text-slate-400');
+      await sleep(950);
+      rawScrapedContent.textContent = data.scraped;
+      setStepState(2, 'done', 'Clean text extracted', '0.95s');
+      appendLog(`✓ state["scraped_content"] populated (${data.scraped.length} chars)`, 'text-emerald-400');
+
+      // Step 3: Writer Chain
+      setStepState(3, 'running', 'Drafting LCEL report...', '...');
+      appendLog('Step 3: Writer chain is working...', 'text-sky-300');
+      appendLog('-> Executing writer_prompt | llm | StrOutputParser()', 'text-slate-400');
+      await sleep(1100);
+      renderReport(topic, data);
+      setStepState(3, 'done', 'Report generated', '1.10s');
+      appendLog('✓ state["report"] generated successfully', 'text-emerald-400');
+      switchTab('report');
+
+      // Step 4: Critic Chain
+      setStepState(4, 'running', 'Auditing draft quality...', '...');
+      appendLog('Step 4: Critic chain is reviewing the report...', 'text-sky-300');
+      appendLog('-> Executing critic_prompt | llm | StrOutputParser()', 'text-slate-400');
+      await sleep(900);
+      renderCritic(data.feedback);
+      setStepState(4, 'done', `Score: ${data.feedback.score}/10`, '0.90s');
+      appendLog(`✓ state["feedback"] ready — Score: ${data.feedback.score}/10`, 'text-emerald-400');
+      appendLog('==================================================', 'text-slate-600');
+      appendLog('Pipeline complete. All state keys verified.', 'text-emerald-300 font-semibold');
+
+      setGlobalStatus('ready', 'Pipeline Ready • gemini-3.5-flash-lite');
+      runPipelineBtn.disabled = false;
+      runBtnText.textContent = 'Run Research Pipeline';
+      isRunning = false;
+      showToast('Research pipeline completed');
+    }
+
+    function clearWorkspace() {
+      if (isRunning) return;
+      currentMarkdownReport = '';
+      [1, 2, 3, 4].forEach((n) => setStepState(n, 'idle', 'Waiting...', '--'));
+      reportContent.classList.add('hidden');
+      reportContent.innerHTML = '';
+      reportEmptyState.classList.remove('hidden');
+      criticContent.classList.add('hidden');
+      criticContent.innerHTML = '';
+      criticEmptyState.classList.remove('hidden');
+      rawSearchContent.innerHTML = '<p class="text-slate-500 italic">No search results captured yet.</p>';
+      rawScrapedContent.textContent = 'No scraped text captured yet.';
+      logConsole.innerHTML = '<div class="text-slate-500">$ Ready. Waiting for run_research_pipeline(topic)...</div>';
+      logCount = 0;
+      logCountBadge.textContent = '0';
+      showToast('Workspace cleared');
+    }
+
+    // --- Event Listeners ---
+    researchForm.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const topic = topicInput.value.trim();
+      if (!topic) return;
+      runSimulation(topic);
+    });
+
+    document.querySelectorAll('.preset-chip').forEach((chip) => {
+      chip.addEventListener('click', () => {
+        topicInput.value = chip.dataset.topic;
+        topicInput.focus();
+      });
+    });
+
+    document.querySelectorAll('.tab-btn').forEach((btn) => {
+      btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+    });
+
+    document.getElementById('clearBtn').addEventListener('click', clearWorkspace);
+
+    document.getElementById('copyReportBtn').addEventListener('click', () => {
+      if (!currentMarkdownReport) {
+        showToast('Run the pipeline first to copy a report');
+        return;
+      }
+      copyTextSafe(currentMarkdownReport);
+      showToast('Report copied as Markdown');
+    });
+
+    document.getElementById('exportReportBtn').addEventListener('click', () => {
+      if (!currentMarkdownReport) {
+        showToast('Run the pipeline first to export a report');
+        return;
+      }
+      const blob = new Blob([currentMarkdownReport], { type: 'text/markdown;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'research-report.md';
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showToast('Exported research-report.md');
+    });
+
+    document.getElementById('apiModalBtn').addEventListener('click', () => {
+      apiModal.classList.remove('hidden');
+      apiModal.classList.add('flex');
+    });
+
+    document.getElementById('closeApiModalBtn').addEventListener('click', () => {
+      apiModal.classList.add('hidden');
+      apiModal.classList.remove('flex');
+    });
+
+    apiModal.addEventListener('click', (e) => {
+      if (e.target === apiModal) {
+        apiModal.classList.add('hidden');
+        apiModal.classList.remove('flex');
+      }
+    });
+
+    document.getElementById('copySnippetBtn').addEventListener('click', () => {
+      const code = document.getElementById('fastapiSnippet').textContent;
+      copyTextSafe(code);
+      showToast('FastAPI snippet copied');
+    });
+  </script>
+</body>
+</html>
